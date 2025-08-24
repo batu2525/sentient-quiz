@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sentient Quiz – 20 Questions</title>
+  <style>
+    :root{ --bg:#0f172a; --panel:#111827; --muted:#94a3b8; --text:#e5e7eb; --accent:#22c55e; --danger:#ef4444; --primary:#3b82f6; --card:#1f2937; }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(160deg,#0b1223,#0f172a 35%,#0b1223);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    .card{background:var(--card);border:1px solid #263141;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:20px}
+    h1,h2{margin:0 0 12px}
+    .muted{color:var(--muted)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .split{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+    .panel{background:#0d162b;border:1px solid #243146;border-radius:14px;padding:16px}
+    .media{display:flex;align-items:center;justify-content:center}
+    .banner{width:100%;max-height:420px;object-fit:contain;border-radius:12px;border:1px solid #243146}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 12px}
+    .pill{padding:8px 12px;border-radius:999px;background:#0b1327;border:1px solid #20304b;color:#cbd5e1;display:inline-flex;gap:8px;align-items:center}
+    progress{width:100%;height:10px;-webkit-appearance:none;appearance:none}
+    progress::-webkit-progress-bar{background:#0c1429;border-radius:999px}
+    progress::-webkit-progress-value{background:linear-gradient(90deg,#22c55e,#3b82f6);border-radius:999px}
+    .lead{font-size:24px}
+    .answers{display:grid;gap:14px;margin-top:14px}
+    .answer{padding:18px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;cursor:pointer;text-align:left;transition:.16s;font-size:18px;user-select:none}
+    .answer:hover{background:#111d33}
+    .answer.correct{border-color:#22c55e;background:#0b2a17}
+    .answer.wrong{border-color:#ef4444;background:#2a0f10}
+    .btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:12px;border:1px solid #2c3b52;background:#162033;color:#dbeafe;font-weight:600;transition:.18s}
+    .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+    .btn.success{background:var(--accent);border-color:var(--accent);color:#001b08}
+    .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+    .btn.ghost{background:transparent;border-color:#2c3b52}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .hidden{display:none !important}
+    .scoreboard{margin-top:16px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #243146;text-align:left;color:#cbd5e1}
+    th{color:#9fb5d1}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- INTRO -->
+    <div class="card" id="screen-intro">
+      <h1>Sentient Quiz – 20 Questions</h1>
+      <p class="muted">You have <b>20 seconds</b> for each question. Enter your username and start. Your score will be saved locally.</p>
+      <div class="panel">
+        <div style="display:grid;gap:10px">
+          <label>Username</label>
+          <input id="playerName" type="text" placeholder="e.g. DobbyMaster" />
+          <div class="row">
+            <button class="btn primary" id="btnStart">Start</button>
+            <button class="btn ghost" id="btnSeeBoard">Scoreboard</button>
+          </div>
+        </div>
+        <div class="scoreboard hidden" id="introBoard"></div>
+      </div>
+    </div>
+
+    <!-- QUIZ -->
+    <div class="card hidden" id="screen-quiz">
+      <div class="topbar">
+        <div class="pill"><span id="who">Player</span> · <span id="progressText">1 / 20</span></div>
+        <div class="pill">⏱️ <span id="time">20</span>s</div>
+      </div>
+      <progress id="progress" value="0" max="20"></progress>
+
+      <div class="split" style="margin-top:12px">
+        <!-- Left: question & answers -->
+        <div class="panel">
+          <h2 id="qText" class="lead">Question text</h2>
+          <div class="answers" id="answers"></div>
+          <div class="footer">
+            <div class="muted">Answer to move to the next question automatically. If time runs out, the question is marked wrong.</div>
+            <button class="btn" id="btnSkip">Skip (⌥S)</button>
+          </div>
+        </div>
+        <!-- Right: fixed image -->
+        <div class="panel media">
+          <img id="quizBanner" class="banner" alt="Quiz image" />
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="card hidden" id="screen-result">
+      <h2>Quiz Finished 🎉</h2>
+      <p>Your Score: <b id="finalScore">0</b> / <span id="totalQ">20</span></p>
+      <div class="row">
+        <button class="btn success" id="btnReplay">Play Again</button>
+        <button class="btn" id="btnResultBoard">Scoreboard</button>
+        <button class="btn danger" id="btnClearBoard">Clear Scores</button>
+      </div>
+      <div class="scoreboard" id="resultBoard"></div>
+    </div>
+  </div>
+
+<script>
+/* ====== 20 QUESTIONS ====== */
+const QUESTIONS = [
+  {q:"What does the OML framework developed by Sentient stand for?", a:["Open, Modular, Loyal","Open, Monetizable, Loyal","Open, Monetary, Licensed","Ownership, Managed, Limited"], c:1},
+  {q:"What does the model fingerprinting mechanism do?", a:["It increases the speed of the model","It verifies the model's owner and detects unauthorized use","It anonymizes the training data","It reduces the model's size"], c:1},
+  {q:"What technology is the Sentient Enclaves Framework based on?", a:["NFT staking","Trusted Execution Environment (TEE)","Sidechain mining","Zero-knowledge proofs"], c:1},
+  {q:"What can be developed with the Sentient Agent Framework in just 3 lines of code?", a:["Wallet application","An AI agent that automates web tasks","Layer-1 blockchain node","Mobile game bot"], c:1},
+  {q:"What roles are available on the Sentient project's Discord?", a:["Early AGI, Support AGI, Dobby AGI","Early AGI, Advance AGI, Sentient AGI","Grid AGI, Dobby AGI, Galxe AGI","Dobby AGI, Chat AGI, Helper AGI"], c:1},
+  {q:"Which competitors does Open Deep Search (ODS) aim to surpass?", a:["Wikipedia","Google Search","ChatGPT & Perplexity","Binance Research"], c:2},
+  {q:"What does \"The GRID\" network offer developers?", a:["Data storage service","Ability to add AI agents, models, and tools in exchange for tokens","Centralized exchange integration","Mobile SDK"], c:1},
+  {q:"How much investment did Sentient receive in the seed round?", a:["$10M","$50M","$85M","$120M"], c:2},
+  {q:"Who led the seed round?", a:["Sequoia & a16z","Founders Fund, Pantera, Framework Ventures","Coinbase Ventures & Consensys","Paradigm & Dragonfly"], c:1},
+  {q:"Who is one of the founders of Sentient?", a:["Vitalik Buterin","Sam Altman","Sandeep Nailwal","Gavin Wood"], c:2},
+  {q:"Who is one of the academic members of the Sentient team?", a:["Andrew Ng","Pramod Viswanath (Princeton)","Yann LeCun","Fei-Fei Li"], c:1},
+  {q:"How is governance achieved in Sentient models?", a:["Through an internal committee","Through DAO and on-chain voting","Through centralized API calls","Through private email lists"], c:1},
+  {q:"In which areas can you claim roles on the Sentient Discord?", a:["Dobby, GRID, Sentient, Artist","Helper, Builder, Educator, Artist","Community, maker, ant, gamer","Activist, explorer, researcher, supporter"], c:1},
+  {q:"On what topic did Sentient and Billions Network collaborate?", a:["Token launch","ZKP-based authentication and reputation","Joint hackathon","Decentralized exchange launch"], c:1},
+  {q:"What distinguishes the Sentient Chat platform?", a:["Hosting only a single model","Integrating multiple and different AI agents","Providing only mobile support","Being a token swap platform"], c:1},
+  {q:"How much funding does Sentient's Builder Program offer to developers?", a:["$100k","$500k","$1M","$10M"], c:2},
+  {q:"What is Sentient's primary motivation?", a:["Keeping AI solely under the control of private companies","Building open, monetizable, and community-loyal AGI","Making crypto price predictions","Establishing a decentralized exchange"], c:1},
+  {q:"Through which mechanism does everyone who contributes receive a share of the revenue?", a:["Proof of Work","Revenue sharing through smart contracts","Email verification","IP licensing"], c:1},
+  {q:"What does Sentient's Chain of Code approach mean?", a:["Encrypting code chains","Agents translating their reasoning steps into Python code","Tracking the token transfer chain","Ensuring hardware security"], c:1},
+  {q:"Which statement best expresses Sentient's mission?", a:["AI belongs only to companies.","AI is built by the community and is loyal to the community.","AI should remain private and not shared.","AI should be controlled only by governments."], c:1}
+];
+
+/* ====== FIXED IMAGE ====== */
+const BANNER_URL = "./banner.jpg"; // place banner.jpg next to index.html
+
+/* ====== STATE & HELPERS ====== */
+let state = { idx:0, score:0, name:"", timeLeft:20, timer:null, startedAt:null };
+
+const $ = s=>document.querySelector(s);
+function show(id){ ['#screen-intro','#screen-quiz','#screen-result'].forEach(sel=>$(sel).classList.add('hidden')); $(id).classList.remove('hidden'); }
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function loadScores(){ return JSON.parse(localStorage.getItem('quizScores')||'[]'); }
+function saveScore(entry){ const arr=loadScores(); arr.push(entry); arr.sort((a,b)=> b.score-a.score || a.seconds-b.seconds ); localStorage.setItem('quizScores',JSON.stringify(arr.slice(0,50))); }
+function renderBoard(el){ const scores=loadScores(); if(!scores.length){ el.innerHTML='<p class="muted">No scores yet.</p>'; return; }
+  el.innerHTML = `<table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Time (s)</th><th>Date</th></tr></thead><tbody>${scores.map((s,i)=>`<tr><td>${i+1}</td><td>${s.name}</td><td>${s.score}/${s.total}</td><td>${s.seconds}</td><td>${new Date(s.date).toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/* ====== GAME FLOW ====== */
+function startQuiz(){
+  state.idx=0; state.score=0; state.timeLeft=20; state.startedAt=Date.now();
+  $('#progress').value=0; $('#progressText').textContent=`1 / ${QUESTIONS.length}`;
+  $('#who').textContent=state.name; show('#screen-quiz');
+  const img=$('#quizBanner'); if(img){ img.src = BANNER_URL; }
+  renderQuestion();
+}
+
+function renderQuestion(){
+  clearInterval(state.timer);
+  state.timeLeft = 20;
+  document.getElementById('time').textContent = state.timeLeft;
+
+  const q = QUESTIONS[state.idx];
+  document.getElementById('qText').textContent = q.q;
+  document.getElementById('progress').value = state.idx;
+  document.getElementById('progressText').textContent = `${state.idx+1} / ${QUESTIONS.length}`;
+
+  const container = document.getElementById('answers');
+  container.innerHTML = '';
+
+  // Strict A-B-C-D order
+  const labels = ['A','B','C','D'];
+  for (let i = 0; i < 4; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'answer';
+    btn.dataset.idx = String(i);
+    btn.innerHTML = `<strong>${labels[i]}.</strong> ${q.a[i]}`;
+    btn.addEventListener('click', ()=> pickAnswer(i));
+    container.appendChild(btn);
+  }
+
+  state.timer = setInterval(()=>{
+    state.timeLeft--;
+    document.getElementById('time').textContent = state.timeLeft;
+    if(state.timeLeft<=0){
+      clearInterval(state.timer);
+      lockAnswers(q.c, null);
+      setTimeout(nextQuestion, 650);
+    }
+  },1000);
+}
+
+function pickAnswer(i){
+  const q=QUESTIONS[state.idx];
+  const correct = (i===q.c);
+  if(correct) state.score++;
+  lockAnswers(q.c, i);
+  clearInterval(state.timer);
+  setTimeout(nextQuestion, 500);
+}
+
+function lockAnswers(correctIdx, chosenIdx){
+  const buttons=[...document.querySelectorAll('.answer')];
+  buttons.forEach((b)=>{
+    const original = Number(b.dataset.idx);
+    b.disabled=true; b.style.cursor='default';
+    if(original===correctIdx) b.classList.add('correct');
+    if(chosenIdx!=null && original===chosenIdx && chosenIdx!==correctIdx) b.classList.add('wrong');
+  });
+}
+
+function nextQuestion(){
+  state.idx++;
+  if(state.idx>=QUESTIONS.length){ finish(); return; }
+  renderQuestion();
+}
+
+function finish(){
+  const seconds = Math.round((Date.now()-state.startedAt)/1000);
+  document.getElementById('finalScore').textContent = state.score;
+  document.getElementById('totalQ').textContent = QUESTIONS.length;
+  saveScore({name:state.name, score:state.score, total:QUESTIONS.length, seconds, date:new Date().toISOString()});
+  renderBoard(document.getElementById('resultBoard'));
+  show('#screen-result');
+}
+
+/* ====== EVENTS ====== */
+document.getElementById('btnStart').addEventListener('click',()=>{
+  const name = document.getElementById('playerName').value.trim();
+  if(!name){ alert('Please enter a username.'); return; }
+  state.name=name; startQuiz();
+});
+
+document.getElementById('btnSeeBoard').addEventListener('click',()=>{
+  const el=document.getElementById('introBoard');
+  el.classList.toggle('hidden');
+  if(!el.classList.contains('hidden')) renderBoard(el);
+});
+
+document.getElementById('btnSkip').addEventListener('click',()=>{
+  clearInterval(state.timer);
+  lockAnswers(QUESTIONS[state.idx].c, null);
+  setTimeout(nextQuestion, 300);
+});
+
+document.getElementById('btnReplay').addEventListener('click',()=>{ show('#screen-intro'); });
+
+document.getElementById('btnResultBoard').addEventListener('click',()=> renderBoard(document.getElementById('resultBoard')));
+
+document.getElementById('btnClearBoard').addEventListener('click',()=>{
+  if(confirm('Clear all scores?')){ localStorage.removeItem('quizScores'); renderBoard(document.getElementById('resultBoard')); }
+});
+
+window.addEventListener('keydown',e=>{
+  if((e.altKey||e.metaKey) && (e.key==='s' || e.key==='S')){ e.preventDefault(); document.getElementById('btnSkip').click(); }
+});
+</script>
+</body>
+</html>
